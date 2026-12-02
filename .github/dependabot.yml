@@ -5,16 +5,19 @@ updates:
     schedule:
       interval: weekly
     groups:
+      # Playwright and its axe plugin in a pull request of their own, as a new Playwright can change how the
+      # end-to-end tests behave. They move together, so the browser CI installs always matches the test runner.
+      # (axe accepts any Playwright, so npm shares Playwright's own playwright-core and no override is needed.)
+      playwright:
+        patterns: ["@playwright/*", "playwright", "playwright-core", "@axe-core/playwright"]
       frontend:
         patterns: ["*"]
+        exclude-patterns: ["@playwright/*", "playwright", "playwright-core", "@axe-core/playwright"]
         update-types: [minor, patch]
     ignore:
       # Major frontend upgrades get their own planned PR.
       - dependency-name: "*"
         update-types: ["version-update:semver-major"]
-      # Pinned to an exact version: @playwright/test and its playwright-core override must match.
-      - dependency-name: "@playwright/test"
-      - dependency-name: "playwright-core"
   - package-ecosystem: pip
     directory: /
     schedule:
