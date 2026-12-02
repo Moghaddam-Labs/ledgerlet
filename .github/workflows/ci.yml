@@ -11,6 +11,8 @@ on:
     branches: [main]
   pull_request:
     branches: [main]
+  # Lets CI be started by hand from the Actions tab, for when GitHub misses a push.
+  workflow_dispatch:
 
 concurrency:
   group: ci-${{ github.ref }}
