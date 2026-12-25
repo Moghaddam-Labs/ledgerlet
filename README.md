@@ -10,6 +10,58 @@ Live demo, on HMRC's sandbox: [ledgerlet.onrender.com](https://ledgerlet.onrende
 
 ## Architecture
 
+<!-- bezel-diagram:start -->
+<!-- Written by Bezel Diagram. Change bezel-diagram.yml instead of this part, or your edits will be lost. -->
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/diagram-dark.svg">
+  <img src="docs/assets/diagram-light.svg" alt="Diagram of how LedgerLet fits together. 9 parts of the repo in 4 groups: Web app and API, Records, Tax and filing and Checks. Outside the repo: Landlord, Auth0 sign-in and HMRC sandbox. The main path goes from Landlord to Web app, then Web API, then Transactions, then Tax summaries, then HMRC filing, then HMRC sandbox.">
+</picture>
+
+<details>
+<summary><strong>About this diagram</strong></summary>
+
+Making Tax Digital records and quarterly updates for UK landlords.
+
+**Repo:** [LedgerLet](<https://github.com/Moghaddam-Labs/ledgerlet>)<br>
+**Built with:** Python, FastAPI, PostgreSQL, React<br>
+**Made by:** Shaz Moghaddam<br>
+**Last checked by a person:** 25 December 2026
+
+**In words**
+
+9 parts of the repo in 4 groups: Web app and API, Records, Tax and filing and Checks. Outside the repo: Landlord, Auth0 sign-in and HMRC sandbox. The main path goes from Landlord to Web app, then Web API, then Transactions, then Tax summaries, then HMRC filing, then HMRC sandbox.
+
+- **Web app and API:** Web app (something to read), Web API (code that runs)
+- **Records:** Properties (code that runs), Bank statement import (code that runs), Transactions (code that runs), Database (stored data)
+- **Tax and filing:** Tax summaries (code that runs), HMRC filing (code that runs)
+- **Checks:** CI checks (automation)
+
+**Every arrow, with its proof** (the main path is in bold)
+
+| From | What happens | To | Proof in the code |
+|---|---|---|---|
+| Landlord | **adds income and costs** | Web app | [<code>frontend/src/features/transactions/TransactionForm.tsx</code>](https://github.com/Moghaddam-Labs/ledgerlet/blob/HEAD/frontend/src/features/transactions/TransactionForm.tsx)<br><code>&#60;form className={s.form} onSubmit={submit} noValidate&#62;</code> |
+| Web app | **sends entries** | Web API | [<code>frontend/src/features/transactions/mutations.ts</code>](https://github.com/Moghaddam-Labs/ledgerlet/blob/HEAD/frontend/src/features/transactions/mutations.ts)<br><code>await api.POST(&#34;/api/v1/properties/{property&#95;id}/transactions&#34;, {</code> |
+| Web API | **passes them on** | Transactions | [<code>app/main.py</code>](https://github.com/Moghaddam-Labs/ledgerlet/blob/HEAD/app/main.py)<br><code>app.include&#95;router(transactions&#95;router, prefix=API&#95;PREFIX)</code> |
+| Transactions | **gives records** | Tax summaries | [<code>app/modules/tax/service.py</code>](https://github.com/Moghaddam-Labs/ledgerlet/blob/HEAD/app/modules/tax/service.py)<br><code>transactions = self.&#95;transactions.list&#95;transactions(</code> |
+| Tax summaries | **gives totals** | HMRC filing | [<code>app/modules/hmrc/dependencies.py</code>](https://github.com/Moghaddam-Labs/ledgerlet/blob/HEAD/app/modules/hmrc/dependencies.py)<br><code>HmrcSubmissionRepository(db), tax, taxpayers, connections, hmrc</code> |
+| HMRC filing | **sends updates** | HMRC sandbox | [<code>app/modules/hmrc/api.py</code>](https://github.com/Moghaddam-Labs/ledgerlet/blob/HEAD/app/modules/hmrc/api.py)<br><code>response = httpx.request(</code> |
+| Web app | signs in with | Auth0 sign-in | [<code>frontend/src/auth/session.ts</code>](https://github.com/Moghaddam-Labs/ledgerlet/blob/HEAD/frontend/src/auth/session.ts)<br><code>await auth0.loginWithRedirect({ appState: { next } });</code> |
+| Auth0 sign-in | gives sign-in keys | Web API | [<code>app/core/auth.py</code>](https://github.com/Moghaddam-Labs/ledgerlet/blob/HEAD/app/core/auth.py)<br><code>self.&#95;client = jwt.PyJWKClient(url, cache&#95;keys=True)</code> |
+| Web API | passes statements on | Bank statement import | [<code>app/main.py</code>](https://github.com/Moghaddam-Labs/ledgerlet/blob/HEAD/app/main.py)<br><code>app.include&#95;router(imports&#95;router, prefix=API&#95;PREFIX)</code> |
+| Bank statement import | adds bank rows | Transactions | [<code>app/modules/imports/service.py</code>](https://github.com/Moghaddam-Labs/ledgerlet/blob/HEAD/app/modules/imports/service.py)<br><code>self.&#95;transactions.record&#95;imported&#95;transactions(landlord&#95;id, property&#95;id, to&#95;create)</code> |
+| Properties | confirms the owner | Transactions | [<code>app/modules/transactions/service.py</code>](https://github.com/Moghaddam-Labs/ledgerlet/blob/HEAD/app/modules/transactions/service.py)<br><code>self.&#95;properties.get&#95;property(landlord&#95;id, property&#95;id) &#35; ownership check</code> |
+| Transactions | saves records | Database | [<code>app/modules/transactions/repository.py</code>](https://github.com/Moghaddam-Labs/ledgerlet/blob/HEAD/app/modules/transactions/repository.py)<br><code>self.&#95;session.add(transaction)</code> |
+| HMRC filing | saves what was sent | Database | [<code>app/modules/hmrc/repository.py</code>](https://github.com/Moghaddam-Labs/ledgerlet/blob/HEAD/app/modules/hmrc/repository.py)<br><code>self.&#95;session.add(submission)</code> |
+| CI checks | tests | Web API | [<code>.github/workflows/ci.yml</code>](https://github.com/Moghaddam-Labs/ledgerlet/blob/HEAD/.github/workflows/ci.yml)<br><code>run: python -m pytest</code> |
+| CI checks | tests | Web app | [<code>.github/workflows/ci.yml</code>](https://github.com/Moghaddam-Labs/ledgerlet/blob/HEAD/.github/workflows/ci.yml)<br><code>run: npm run test:e2e</code> |
+
+</details>
+<!-- bezel-diagram:end -->
+
+Drawn by [Bezel Diagram](https://github.com/ShazMoghaddam/bezel-diagram) from
+[`bezel-diagram.yml`](bezel-diagram.yml), with a line of code behind every arrow.
+
 A **modular monolith**: one deployable FastAPI app, organised by business
 domain. Each module (`app/modules/<name>/`) owns its own four layers:
 
