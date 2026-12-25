@@ -1,0 +1,186 @@
+# How LedgerLet fits together. Bezel Diagram draws the picture in the README from this file:
+# https://github.com/ShazMoghaddam/bezel-diagram
+# Each arrow has a quote from the code as proof. Change last-checked after checking them against the code.
+
+repo:
+  name: LedgerLet
+  link: https://github.com/Moghaddam-Labs/ledgerlet
+  about: Making Tax Digital records and quarterly updates for UK landlords.
+  built-with: Python, FastAPI, PostgreSQL, React
+  made-by: Shaz Moghaddam
+  last-checked: 2026-12-25
+
+direction: vertical
+
+# The order here sets the colours: blue, green, amber, then rose.
+groups:
+  front: Web app and API
+  records: Records
+  filing: Tax and filing
+  checks: Checks
+
+boxes:
+  landlord:
+    name: Landlord
+    kind: outside
+  auth0:
+    name: Auth0 sign-in
+    kind: outside
+  # The live demo and the default settings use HMRC's sandbox. Rename this when real filing starts.
+  hmrc:
+    name: HMRC sandbox
+    kind: outside
+
+  web:
+    name: Web app
+    kind: page
+    group: front
+    path: frontend/src/
+  api:
+    name: Web API
+    kind: code
+    group: front
+    path: app/main.py
+
+  properties:
+    name: Properties
+    kind: code
+    group: records
+    path: app/modules/properties/
+  imports:
+    name: Bank statement import
+    kind: code
+    group: records
+    path: app/modules/imports/
+  transactions:
+    name: Transactions
+    kind: code
+    group: records
+    path: app/modules/transactions/
+  database:
+    name: Database
+    kind: data
+    group: records
+    path: alembic/versions/
+
+  tax:
+    name: Tax summaries
+    kind: code
+    group: filing
+    path: app/modules/tax/
+  filing:
+    name: HMRC filing
+    kind: code
+    group: filing
+    path: app/modules/hmrc/
+
+  ci:
+    name: CI checks
+    kind: automation
+    group: checks
+    path: .github/workflows/ci.yml
+
+arrows:
+  # The main path: from a landlord's records to a quarterly update.
+  - from: landlord
+    to: web
+    label: adds income and costs
+    main: true
+    proof:
+      file: frontend/src/features/transactions/TransactionForm.tsx
+      text: '<form className={s.form} onSubmit={submit} noValidate>'
+  - from: web
+    to: api
+    label: sends entries
+    main: true
+    proof:
+      file: frontend/src/features/transactions/mutations.ts
+      text: await api.POST("/api/v1/properties/{property_id}/transactions", {
+  - from: api
+    to: transactions
+    label: passes them on
+    main: true
+    proof:
+      file: app/main.py
+      text: app.include_router(transactions_router, prefix=API_PREFIX)
+  - from: transactions
+    to: tax
+    label: gives records
+    main: true
+    proof:
+      file: app/modules/tax/service.py
+      text: transactions = self._transactions.list_transactions(
+  - from: tax
+    to: filing
+    label: gives totals
+    main: true
+    proof:
+      file: app/modules/hmrc/dependencies.py
+      text: HmrcSubmissionRepository(db), tax, taxpayers, connections, hmrc
+  - from: filing
+    to: hmrc
+    label: sends updates
+    main: true
+    proof:
+      file: app/modules/hmrc/api.py
+      text: response = httpx.request(
+
+  # Signing in.
+  - from: web
+    to: auth0
+    label: signs in with
+    proof:
+      file: frontend/src/auth/session.ts
+      text: "await auth0.loginWithRedirect({ appState: { next } });"
+  - from: auth0
+    to: api
+    label: gives sign-in keys
+    proof:
+      file: app/core/auth.py
+      text: self._client = jwt.PyJWKClient(url, cache_keys=True)
+
+  # Records.
+  - from: api
+    to: imports
+    label: passes statements on
+    proof:
+      file: app/main.py
+      text: app.include_router(imports_router, prefix=API_PREFIX)
+  - from: imports
+    to: transactions
+    label: adds bank rows
+    proof:
+      file: app/modules/imports/service.py
+      text: self._transactions.record_imported_transactions(landlord_id, property_id, to_create)
+  - from: properties
+    to: transactions
+    label: confirms the owner
+    proof:
+      file: app/modules/transactions/service.py
+      text: "self._properties.get_property(landlord_id, property_id)  # ownership check"
+  - from: transactions
+    to: database
+    label: saves records
+    proof:
+      file: app/modules/transactions/repository.py
+      text: self._session.add(transaction)
+  - from: filing
+    to: database
+    label: saves what was sent
+    proof:
+      file: app/modules/hmrc/repository.py
+      text: self._session.add(submission)
+
+  # Checks.
+  - from: ci
+    to: api
+    label: tests
+    proof:
+      file: .github/workflows/ci.yml
+      text: "run: python -m pytest"
+  - from: ci
+    to: web
+    label: tests
+    proof:
+      file: .github/workflows/ci.yml
+      text: "run: npm run test:e2e"

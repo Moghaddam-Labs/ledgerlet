@@ -10,6 +10,12 @@ Live demo, on HMRC's sandbox: [ledgerlet.onrender.com](https://ledgerlet.onrende
 
 ## Architecture
 
+<!-- bezel-diagram:start -->
+<!-- bezel-diagram:end -->
+
+Drawn by [Bezel Diagram](https://github.com/ShazMoghaddam/bezel-diagram) from
+[`bezel-diagram.yml`](bezel-diagram.yml), with a line of code behind every arrow.
+
 A **modular monolith**: one deployable FastAPI app, organised by business
 domain. Each module (`app/modules/<name>/`) owns its own four layers:
 
